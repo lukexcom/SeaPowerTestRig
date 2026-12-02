@@ -2,7 +2,8 @@
 param(
     [string]$Name = 'RatsLinuxRig',
     [string]$Root = (Join-Path $HOME 'RatsLinuxRig'),
-    [string]$Command
+    [string]$Command,
+    [securestring[]]$PasswordInput
 )
 $ErrorActionPreference = 'Stop'
 $nic = Get-VMNetworkAdapter -VMName $Name
@@ -15,9 +16,20 @@ if (!$ip) {
 }
 if (!$ip) { throw "No guest IPv4 address yet. Check the VMConnect console for $Name." }
 $dir = (Get-Item -LiteralPath (Join-Path $Root $Name)).FullName
-$argsSsh = @('-i', "$dir\tester_key", '-o', 'IdentitiesOnly=yes', '-o', 'BatchMode=yes',
+$argsSsh = @('-i', './tester_key', '-o', 'IdentitiesOnly=yes', '-o', 'BatchMode=yes',
     '-o','ConnectTimeout=8','-o','StrictHostKeyChecking=accept-new','-o',"HostKeyAlias=$Name",
-    '-o',('UserKnownHostsFile="' + "$dir\known_hosts" + '"'), "tester@$ip")
+    '-o','UserKnownHostsFile=./known_hosts', "tester@$ip")
 if ($Command) { $argsSsh += $Command }
-& ssh.exe @argsSsh
-if ($LASTEXITCODE) { throw "Guest SSH exited with code $LASTEXITCODE." }
+# Relative SSH options keep a build path containing spaces intact on both
+# Windows PowerShell 5.1 and PowerShell 7.
+Push-Location -LiteralPath $dir
+try {
+    if ($PSBoundParameters.ContainsKey('PasswordInput')) {
+        if (!$Command) { throw 'PasswordInput requires a guest command.' }
+        $OutputEncoding = [Text.UTF8Encoding]::new($false, $true)
+        $PasswordInput | ForEach-Object { [Net.NetworkCredential]::new('', $_).Password } | & ssh.exe -T @argsSsh
+    } else {
+        & ssh.exe @argsSsh
+    }
+    if ($LASTEXITCODE) { throw "Guest SSH exited with code $LASTEXITCODE." }
+} finally { Pop-Location }

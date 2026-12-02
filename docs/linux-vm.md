@@ -56,11 +56,17 @@ On a fresh Windows Pro host, an administrator can enable Hyper-V with `Enable-Wi
 | Open a guest shell | `.\linux\hyper-v\guest.ps1` from the host. SSH uses the per-build key and known-hosts file. |
 | Inspect mods | Run `rats-rig status` in the guest. The last launch is logged in `~/.local/share/rats/keel-install.log`. The Proton profile supplies the DLL override directly, so the Steam launch-option check can show unset. |
 | Recover the Ubuntu password | From the build directory, use `(Import-Clixml .\tester.xml).GetNetworkCredential().Password` privately as the Windows user who built the rig. |
-| Change the Ubuntu password | Run `passwd` as `tester` in a guest terminal. The host XML holds the original password. Host SSH uses its own key. |
+| Change the Ubuntu password | From the repository root on the Windows host, run `.\linux\hyper-v\change-guest-password.ps1`. Use the new password at the Ubuntu lock screen. |
 | Make a clean copy | Shut down Ubuntu, verify `Get-VM RatsLinuxRig` reports `Off`, then copy `system.vhdx` to a backup directory. To restore, shut down, move the current disk aside and copy the backup to the original disk path. |
 | Retire the rig | Shut down Ubuntu, remove its registration with `Remove-VM -Name RatsLinuxRig`, then remove its build directory when you no longer need the disk or keys. |
 
 The Default Switch supplies NAT. The builder applies the rig's private-network restrictions and permits management SSH from the host gateway. The build disables Secure Boot **in this VM** to load the out-of-tree Linux module. Keep the DVD and disk local. The DVD contains host-specific driver files, a public SSH key and a password hash. The private key and Windows-encrypted credential stay in the host build directory.
+
+Run the password script with the VM running, as the Windows user who built the rig. Enter the new password twice at the masked prompts. The script verifies the new password through Ubuntu before replacing `tester.xml`. For a custom rig, supply `-Name` and `-Root`.
+
+If you previously changed the password inside Ubuntu with `passwd`, add `-CurrentPassword (Read-Host 'Current Ubuntu password' -AsSecureString)` so the script can authenticate with that password.
+
+If the change is interrupted and `tester.xml.pending` exists, run `.\linux\hyper-v\change-guest-password.ps1 -Resume` with the same rig settings. It uses the encrypted password you already entered. When saving a clean disk after a password change, back up its matching `tester.xml` too. Restore them together.
 
 ## What has been tested
 
