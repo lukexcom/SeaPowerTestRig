@@ -2,6 +2,8 @@
 
 Sea Power is a Windows game; on Linux it runs through Steam's Proton. `linux/rig.sh` adds BepInEx and Keel to it and takes them out again.
 
+To build a complete Ubuntu Desktop guest on a Windows Hyper-V host, see the [Linux VM guide](linux-vm.md).
+
 ## Before you start
 
 - Steam (native or Flatpak) with Sea Power installed; Proton picked in Steam if Sea Power does not start by itself.
@@ -28,7 +30,7 @@ Sea Power is a Windows game; on Linux it runs through Steam's Proton. `linux/rig
 
 ## Keeping tests apart from your own game
 
-A VM with a real graphics card on Linux needs a second card passed through (VFIO); most testers will not have one. Lighter ways:
+For an existing Linux Steam installation, these options keep your test files separate or let you restore them after a run.
 
 | Way | How |
 |---|---|

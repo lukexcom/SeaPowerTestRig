@@ -95,7 +95,11 @@ cmd_install() {
         RIG_TMP=$(mktemp -d)
         trap 'rm -rf "$RIG_TMP"' EXIT
         say "BepInEx" "downloading $BEPINEX_ZIP"
-        curl -fsSL "$BEPINEX_URL" -o "$RIG_TMP/$BEPINEX_ZIP"
+        if [ -n "${RIG_BEPINEX_ARCHIVE:-}" ]; then
+            cp -- "$RIG_BEPINEX_ARCHIVE" "$RIG_TMP/$BEPINEX_ZIP"
+        else
+            curl -fsSL "$BEPINEX_URL" -o "$RIG_TMP/$BEPINEX_ZIP"
+        fi
         echo "$BEPINEX_SHA256  $RIG_TMP/$BEPINEX_ZIP" | sha256sum -c --quiet - || die "BepInEx download does not match the pinned hash: nothing installed"
         ls -A "$GAME" | sort > "$RIG_TMP/before"
         unzip_to "$RIG_TMP/$BEPINEX_ZIP" "$GAME"
@@ -152,6 +156,7 @@ set_launch_option() {
 case "${1:-status}" in
     status)  cmd_status ;;
     install) cmd_install; echo; set_launch_option set || true ;;
+    install-files) cmd_install ;;
     restore) cmd_restore; set_launch_option unset || true ;;
     launch-option) set_launch_option set ;;
     *) die "usage: $0 status|install|restore|launch-option" ;;
