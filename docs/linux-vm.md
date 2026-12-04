@@ -8,35 +8,42 @@ GPU-P on Windows client editions is experimental. Microsoft's supported configur
 
 | Requirement | Details |
 |---|---|
-| Windows host | Windows 10 or 11 Pro x64 with Hyper-V, its PowerShell module, VMConnect and the Default Switch. Run as a Hyper-V administrator. |
+| Windows host | Windows 10 or 11 Pro x64 with Hyper-V, PowerShell 5.1 or higher, WSL2 with Ubuntu, VMConnect and the Default Switch. |
+| System Performance | Minimum recommended host sizing for one rig (planning estimate).<br>**CPU** — 6-core x64 processor in the Core i5-8600K or Ryzen 5 2600X class or better (as specified by Sea Power), with SLAT and hardware virtualization enabled in firmware.<br>**RAM** — 24 GiB installed, budgeting 16 GiB for Ubuntu and 8 GiB for Windows and Hyper-V.<br>**GPU** — Partitionable NVIDIA or AMD GPU. The guest needs DirectX 11 graphics at GTX 1650 or RX 480 performance with 4 GB of usable VRAM. Budget 16 GB of host VRAM for the default 25% share and verify what the driver exposes.<br>**Disk space** — Budget 125 GiB free on the build drive after downloading the source ISO and setting up WSL. This allows the default 100 GiB VHDX to grow alongside the generated installer and VM files. Allow extra space for each backup. [Hyper-V hardware requirements](https://learn.microsoft.com/en-us/windows-server/virtualization/hyper-v/host-hardware-requirements) · [Sea Power requirements](https://store.steampowered.com/app/1286220/Sea_Power__Naval_Combat_in_the_Missile_Age/) |
+| Hyper-V permissions | On the Windows host, open PowerShell with **Run as administrator** and run `Add-LocalGroupMember -SID S-1-5-32-578 -Member $env:USERNAME` to add your account to **Hyper-V Administrators**. If you opened PowerShell as a different administrator, replace `$env:USERNAME` with the rig user's account in `'COMPUTER\username'` or `'DOMAIN\username'` format. Sign out of Windows and sign back in for the membership to take effect. |
 | GPU | A partitionable NVIDIA or AMD card. The current Windows driver must include its Linux D3D12 user-mode library. A second GPU is optional. Older Hyper-V modules can use a single partitionable adapter. |
-| Capacity | Defaults are 6 virtual CPUs, 16 GiB of static RAM and a dynamically growing 100 GiB VHDX. Allow space for the disk, a roughly 7 GiB installation DVD and any offline backups. |
+| VM allocation | The builder defaults to 6 vCPUs, 16 GiB of static RAM and a dynamically growing 100 GiB VHDX. The generated installer occupies about 7 GiB on the host. |
 | Installation media | Download Ubuntu **26.04.1 Desktop amd64**. The builder compares its SHA-256 with Canonical's release digest. [Ubuntu release media](https://releases.ubuntu.com/26.04.1/) |
-| Host tools | An Ubuntu WSL2 distro, Windows OpenSSH Client and internet access. The build uses WSL for ISO authoring and Microsoft's matching D3D12 libraries. The installed guest boots independently of WSL. |
+| Host tools | An Ubuntu WSL2 distro, Windows OpenSSH Client and internet access. The build uses WSL for ISO authoring and Microsoft's matching D3D12 libraries. The installed guest boots independently of WSL, as a full Hyper-V guest VM. |
 | Game | A Steam account with access to Sea Power and the desired Workshop items. |
 
-On a fresh Windows Pro host, an administrator can enable Hyper-V with `Enable-WindowsOptionalFeature -Online -FeatureName Microsoft-Hyper-V-All -All` and install the host tools distro with `wsl --install -d Ubuntu`. Restart if prompted and launch Ubuntu once to finish creating its user. Check `wsl -l -v` for version 2. [Install Hyper-V](https://learn.microsoft.com/en-us/windows-server/virtualization/hyper-v/get-started/install-hyper-v?pivots=windows) · [Install WSL](https://learn.microsoft.com/en-us/windows/wsl/install)
+On a fresh Windows Pro host, an administrator can enable Hyper-V with `Enable-WindowsOptionalFeature -Online -FeatureName Microsoft-Hyper-V-All -All` and install the host tools distro with `wsl.exe --install -d Ubuntu`. Restart if prompted and launch Ubuntu once to finish creating its user. Check `wsl.exe -l -v` for version 2. [Install Hyper-V](https://learn.microsoft.com/en-us/windows-server/virtualization/hyper-v/get-started/install-hyper-v?pivots=windows) · [Install WSL](https://learn.microsoft.com/en-us/windows/wsl/install)
 
 ## Build
 
-1. Install the media tools once in the host's Ubuntu WSL distro.
+From the repository root in Windows PowerShell, run `.\linux\hyper-v\build-vm.ps1 -Help` for all modes, options, defaults and examples. Running the script with no arguments displays the same guide.
+
+1. In Windows PowerShell, install the media tools once in the host's Ubuntu WSL distro.
 
    ~~~powershell
-   wsl -d Ubuntu -u root -- apt-get update
-   wsl -d Ubuntu -u root -- apt-get install -y xorriso openssl openssh-client
+   wsl.exe -d Ubuntu -u root --exec apt-get update
+   wsl.exe -d Ubuntu -u root --exec apt-get install -y xorriso openssl openssh-client
    ~~~
 
-2. From the repository root in Windows PowerShell, check the ISO and GPU, then create the rig.
+2. From the repository root in Windows PowerShell, build the rig and wait for Steam.
 
    ~~~powershell
-   $iso = "$HOME\Downloads\ubuntu-26.04.1-desktop-amd64.iso"
-   .\linux\hyper-v\build-vm.ps1 -Iso $iso -CheckOnly
-   .\linux\hyper-v\build-vm.ps1 -Iso $iso
+   $iso = Join-Path $env:USERPROFILE 'Downloads\ubuntu-26.04.1-desktop-amd64.iso'
+   .\linux\hyper-v\build-vm.ps1 -Iso $iso -WaitForSteam
    ~~~
 
-   Use `-Gpu 'NVIDIA'` or `-Gpu 'Radeon'` on hosts whose Hyper-V module supports adapter selection. `-Name`, `-Root`, `-WslDistro`, `-Cores`, `-MemoryGiB` and `-DiskGiB` override the defaults. The build directory defaults to `~\RatsLinuxRig\RatsLinuxRig`. Choose a new name for a second build.
+   The build verifies the ISO's SHA-256, checks the host and prints the VM settings and paths. For an optional preview, run `.\linux\hyper-v\build-vm.ps1 -Iso $iso -DryRun`. To diagnose GPU, driver or WSL media-tool problems independently, use `-CheckOnly`. Each invocation verifies the ISO.
 
-3. Open the Basic Session console with `vmconnect.exe localhost RatsLinuxRig`. Ubuntu installs automatically, then a first-boot service installs Steam, Proton, the Keel prerequisites and the GPU driver. During this step a Linux sign-in screen can appear. Wait for the VM to reboot and open Steam automatically. Once the installed guest accepts SSH, the host can read the setup log.
+   Use `-Gpu 'NVIDIA'` or `-Gpu 'Radeon'` on hosts whose Hyper-V module supports adapter selection. `-Name`, `-Root`, `-WslDistro`, `-Cores`, `-MemoryGiB` and `-DiskGiB` override the defaults. The **build directory** is the VM's folder under `-Root`. It defaults to `"$env:USERPROFILE\RatsLinuxRig\RatsLinuxRig"`.
+
+3. When PowerShell reports **Steam sign-in window is visible**, open the Basic Session console with `vmconnect.exe localhost RatsLinuxRig`. You can also watch the installation there. Ubuntu installs automatically, provisions Steam, Proton, Keel prerequisites and the GPU driver, then reboots into the tester desktop. PowerShell reports elapsed time at each observed stage. The default wait is 120 minutes after VM startup. Use `-TimeoutMinutes` to adjust it or omit `-WaitForSteam` to return after starting the VM.
+
+   If you close PowerShell or the wait times out, resume with `.\linux\hyper-v\wait-steam.ps1`. Pass the original `-Name` and `-Root` for a custom build. The monitor looks for the visible English sign-in window while Steam is signed out. Once Ubuntu accepts SSH, you can also read the setup log from Windows.
 
    ~~~powershell
    .\linux\hyper-v\guest.ps1 -Command 'journalctl -u rats-firstboot -n 30 --no-pager'
@@ -44,21 +51,46 @@ On a fresh Windows Pro host, an administrator can enable Hyper-V with `Enable-Wi
 
 4. The desktop signs in as **tester**. In a terminal on that desktop run `/opt/rats/verify.sh`. A pass requires the selected physical GPU in the Vulkan output and a visible rotating cube. Repeat after shutting down Ubuntu and starting the VM again.
 
-5. Sign in to Steam, install Sea Power and subscribe to Keel and the other Workshop items. Let the downloads finish. Launch Sea Power from Steam, enable Keel in the game's Mods menu, quit and launch again from Steam. **Ctrl+Shift+K** opens Keel's report. The rig preselects GE-Proton for Sea Power and installs the pinned BepInEx loader and the downloaded Keel starter at game launch. [Keel Workshop item](https://steamcommunity.com/sharedfiles/filedetails/?id=3835527459) · [Mission test checklist](testing.md)
+5. Sign in to Steam, install Sea Power, and subscribe to Keel and any other Workshop items you want to test. Wait for the game and Workshop downloads to finish. [Keel Workshop item](https://steamcommunity.com/sharedfiles/filedetails/?id=3835527459)
+
+6. To set up Keel before the first launch, keep Sea Power closed and open an **Ubuntu terminal** as **tester**. Every new VM includes `linux/rig.sh` at `/opt/rats/rig.sh`, available from any directory as `rats-rig`. The first command uses the BepInEx archive bundled with the VM.
+
+   ~~~bash
+   RIG_BEPINEX_ARCHIVE="$HOME/.local/share/rats/bepinex.zip" rats-rig install-files
+   rats-rig status
+   ~~~
+
+   Steam can stay open. Look for `BepInEx yes` and `Keel starter yes` in the status output. Keel adds its patcher on first launch. Manual setup is optional because the VM's GE-Proton profile also runs `install-files` when Sea Power starts.
+
+7. Launch Sea Power from Steam, enable Keel in the game's **Mods** menu, quit, and launch it again from Steam. Press **Ctrl+Shift+K** to check that Keel lists your mods as running. [Mission test checklist](testing.md)
 
 ## Day to day
 
+To find the paths for an existing rig, run this from the repository root in Windows PowerShell. It also works when the VM is off. For a custom VM name, add `-Name YourRig`.
+
+~~~powershell
+.\linux\hyper-v\build-vm.ps1 -ShowInfo
+~~~
+
+Use **Build directory** for the credentials, SSH keys and generated installer, and **Attached hard disk** for the VHDX currently in use. The report gets the VM configuration and attachment paths from Hyper-V. If you moved the Hyper-V configuration separately from the build files, pass their original parent folder with `-Root`. New builds save the original ISO path, WSL distro and GPU driver details in `build-info.json`. Older rigs can still report their current configuration and file locations.
+
 | Task | Command or procedure |
 |---|---|
-| Open the desktop | `vmconnect.exe localhost RatsLinuxRig` |
-| Enter text from Windows | Choose **Clipboard > Type Clipboard Text** in VMConnect Basic Session. |
+| Open the desktop with sound | With Ubuntu running and the desktop signed in, double-click **linux\hyper-v\open-vm.cmd** on Windows. It opens or reuses VMConnect and plays the guest's stereo output through the Windows audio device. Leave the launcher window open. Closing VMConnect or pressing **Ctrl+C** in the launcher stops the audio. |
+| Open the desktop only | `vmconnect.exe localhost RatsLinuxRig` |
+| Browse game and Workshop files | Double-click **SteamApps** on the Ubuntu desktop to open `/home/tester/.steam/debian-installation/steamapps`. After download, Sea Power is under `common/Sea Power` and its Workshop items are under `workshop/content/1286220`. |
+| Enter a password in VMConnect | Type it with the keyboard in Basic Session. Follow the "Change the Ubuntu password" task if the password is unknown or too complicated to type in. Microsoft documents **Clipboard > Type Clipboard Text** for Windows guests. Our testing showed it doesn't work for password inputs during login, but will work after. For shell commands, use the host's `guest.ps1` helper. [VMConnect clipboard support](https://learn.microsoft.com/en-us/windows-server/virtualization/hyper-v/use-local-resources-virtual-machine-connection) |
 | Start or shut down | `Start-VM RatsLinuxRig` on the host. Use Ubuntu's power menu to shut down cleanly. |
-| Open a guest shell | `.\linux\hyper-v\guest.ps1` from the host. SSH uses the per-build key and known-hosts file. |
-| Inspect mods | Run `rats-rig status` in the guest. The last launch is logged in `~/.local/share/rats/keel-install.log`. The Proton profile supplies the DLL override directly, so the Steam launch-option check can show unset. |
-| Recover the Ubuntu password | From the build directory, use `(Import-Clixml .\tester.xml).GetNetworkCredential().Password` privately as the Windows user who built the rig. |
+| Open a guest shell | `.\linux\hyper-v\guest.ps1` from the host. SSH uses the per-build key and known-hosts file. The guest includes the `vim` editor. |
+| List rig commands | Run `rats-rig --help` in an Ubuntu terminal for commands and examples. |
+| Inspect mods | Run `rats-rig status` in the Ubuntu guest. The last launch is logged in `/home/tester/.local/share/rats/keel-install.log`. The Proton profile supplies the DLL override directly, so the Steam launch-option check can show unset. |
+| Recover the Ubuntu password | Open Windows PowerShell in the **Build directory** printed by `-ShowInfo`. As the Windows user who built the rig, use `(Import-Clixml .\tester.xml).GetNetworkCredential().Password` privately. |
 | Change the Ubuntu password | From the repository root on the Windows host, run `.\linux\hyper-v\change-guest-password.ps1`. Use the new password at the Ubuntu lock screen. |
-| Make a clean copy | Shut down Ubuntu, verify `Get-VM RatsLinuxRig` reports `Off`, then copy `system.vhdx` to a backup directory. To restore, shut down, move the current disk aside and copy the backup to the original disk path. |
-| Retire the rig | Shut down Ubuntu, remove its registration with `Remove-VM -Name RatsLinuxRig`, then remove its build directory when you no longer need the disk or keys. |
+| Save a clean copy | After setting up the game and mods, shut down Ubuntu. Preview with `.\linux\hyper-v\clean-copy.ps1 -Save`, then repeat with `-Yes`. It saves the attached disk and its matching Windows-encrypted tester password together. |
+| Restore a clean copy | Shut down Ubuntu and preview with `.\linux\hyper-v\clean-copy.ps1 -Restore`. Add `-Yes` to replace the disk and password with the latest complete save for that VM ID. Changes since that save are lost. Start the VM when you are ready. |
+| Retire the rig | Shut down Ubuntu and run `.\linux\hyper-v\clean-copy.ps1 -Remove`. Review the registration and file list. Repeat with `-VMId <GUID from preview> -Yes` to unregister that VM and delete the listed files. Backups and additional files are retained. |
+
+The sound launcher carries Ubuntu's **Dummy Output** over the existing SSH connection and plays it through WSLg on Windows. For a custom rig, run `.\linux\hyper-v\open-vm.ps1 -Name YourRig -Root 'D:\VM Builds'` in Windows PowerShell. Use `-WslDistro` to select a host WSL distro that has `pacat`, or `-VolumePercent 50` to start playback at half the default volume setting.
 
 The Default Switch supplies NAT. The builder applies the rig's private-network restrictions and permits management SSH from the host gateway. The build disables Secure Boot **in this VM** to load the out-of-tree Linux module. Keep the DVD and disk local. The DVD contains host-specific driver files, a public SSH key and a password hash. The private key and Windows-encrypted credential stay in the host build directory.
 
@@ -66,25 +98,29 @@ Run the password script with the VM running, as the Windows user who built the r
 
 If you previously changed the password inside Ubuntu with `passwd`, add `-CurrentPassword (Read-Host 'Current Ubuntu password' -AsSecureString)` so the script can authenticate with that password.
 
-If the change is interrupted and `tester.xml.pending` exists, run `.\linux\hyper-v\change-guest-password.ps1 -Resume` with the same rig settings. It uses the encrypted password you already entered. When saving a clean disk after a password change, back up its matching `tester.xml` too. Restore them together.
+If the change is interrupted and `tester.xml.pending` exists, run `.\linux\hyper-v\change-guest-password.ps1 -Resume` with the same rig settings. It uses the encrypted password you already entered.
+
+Clean copies are offline backups for the **same registered VM**. Run the helper as the Windows user who built it. For a custom rig, pass `-Name`. If you moved the configuration separately, pass the original `-Root`. Older builds without a recorded VM ID require the original configuration and build files together. Each save occupies another disk-sized directory under `<build root>\clean\<VM ID>`. Restore requires space beside the active VHDX for a temporary copy. The helper verifies both saved files before replacing either one. It supports one standalone VHDX without checkpoints. Retirement preserves any attached disk located outside the build directory and prints its path.
 
 ## What has been tested
 
-On December 2, 2026, the Ubuntu 26.04.1 guest on Windows 10 Pro build 19045 shared a GeForce RTX 3090 with Windows driver 32.0.15.9579. The Steam sign-in screen appeared in Basic Session. Mesa reported accelerated OpenGL 4.6 inside the local Steam Linux Runtime. A 64-bit Windows program created a Direct3D 11 hardware device at feature level 11_0 through the Sea Power Proton profile. The VMConnect console displayed a Vulkan cube on the RTX 3090 before and after a full guest shutdown and start.
+On a Windows 10 Pro host with an Nvidia RTX 3090, used this build process to create a Linux guest VM with Ubuntu Desktop 26.04.01 LTS, Steam, and Proton all installed. Signed in to Steam in the Ubuntu guest and installed Sea Power. Deployed R.A.T.S. Keel via `rig.sh`, enabled it in the game's Mods menu, and played through a mission with Keel and a small sampling of other mods (e.g. ACID) active.
 
-Sea Power startup, mission performance and Keel's in-game report still need a signed-in game test. Windows 11 hosts and AMD GPUs also need hardware validation. Record those results using the [test checklist](testing.md).
-
-A second install from an empty VHDX reached the Steam sign-in screen unattended and passed the GPU check. A stand-in game executable and Workshop file verified that the Proton launch hook extracted BepInEx and copied the starter into the game's plugins directory. The final unprivileged Steam installer was also exercised with an empty user home.
+Hardware testing on Windows 11 Pro hosts and AMD GPUs remains open. [Test checklist](testing.md)
 
 ## Troubleshooting
 
 | Symptom | What to check |
 |---|---|
+| A Hyper-V command returns **Access denied** | Run `whoami /groups` in the PowerShell window you use for the rig and look for `S-1-5-32-578`. If you just joined **Hyper-V Administrators**, sign out of Windows and back in, then retry. To add your account, run `Add-LocalGroupMember -SID S-1-5-32-578 -Member $env:USERNAME` in an administrator PowerShell window as described above. You can also run the rig scripts from an elevated PowerShell window. |
 | No GPU matches | Check `Get-VMHostPartitionableGpu` or `Get-VMPartitionableGpu` and the installed Windows display driver. |
 | Driver has no Linux library | Check the active Windows driver package for `libnvwgf2umx.so` (NVIDIA) or `amdxc64.so` (AMD). Update the host driver and regenerate the media. |
-| First boot fails | Read `journalctl -u rats-firstboot --no-pager`. After correcting the error, run `sudo systemctl restart rats-firstboot` in the guest. The VM and build files are kept for inspection. |
-| Hardware disappears after an update | Check `uname -r`, `dkms status`, `ls -l /dev/dxg` and the Windows driver version. Rebuild after a host driver update to synchronize the guest libraries. |
-| VMConnect works but Vulkan shows only llvmpipe | Run `/opt/rats/verify.sh` on the desktop to test the Dozen Vulkan driver explicitly. Check the first-boot logs for its build result. |
+| First boot fails | In the Ubuntu guest, read the log with `journalctl -u rats-firstboot --no-pager`. After correcting the error, run `sudo systemctl restart rats-firstboot` there. The VM and build files are kept for inspection. |
+| The Steam wait times out | Open VMConnect to see what Ubuntu is displaying. Check the first-boot journal above. If Ubuntu has reached the desktop, check `~/.steam/debian-installation/logs/bootstrap_log.txt` as tester for Steam update progress. Resume with `.\linux\hyper-v\wait-steam.ps1` from Windows PowerShell. |
+| An older build stays on **Reconfiguring Steam runtime environment** | Check `~/.steam/debian-installation/ubuntu12_32/steam-runtime/pinned_libs_32/done` and the corresponding `pinned_libs_64/done`. If both exist and the progress dialog stays open, shut down and start Ubuntu again. New builds consume that dialog's progress messages during Steam autostart, so the completed runtime setup can exit. Other Steam dialogs still use Ubuntu's Zenity. |
+| Hardware disappears after an update | Run `uname -r`, `dkms status` and `ls -l /dev/dxg` in the Ubuntu guest. Check the graphics driver version on the Windows host. Rebuild after a host driver update to synchronize the guest libraries. |
+| VMConnect works but Vulkan shows only llvmpipe | Run `/opt/rats/verify.sh` on the Ubuntu guest VM desktop to test the Dozen Vulkan driver explicitly. Check the first-boot logs for its build result. |
+| The desktop opens but there is no sound | Use **open-vm.cmd** and keep its window open. In Ubuntu, run `wpctl status` while the game is playing and check that Sea Power appears under **Dummy Output**. On Windows, check the selected output device and volume. Run `wsl.exe -d Ubuntu --exec pactl info` to check the host's WSLg audio connection. The WSL distro's `pulseaudio-utils` package supplies both `pactl` and `pacat`. |
 | Steam opens but Sea Power fails | Under **Sea Power > Properties > Compatibility**, check that `GE-Proton11-16-x86_64` is selected. Check the Keel install log and start the game from Steam after changing mods. |
 | No SSH address yet | Let the installer finish. Use VMConnect to inspect the guest network and first-boot service. |
 | DNS or host SSH stops working after a host restart | Run `.\windows\network-rules.ps1 -Name RatsLinuxRig -AllowHostSsh` to refresh the rules for the current Default Switch gateway. |

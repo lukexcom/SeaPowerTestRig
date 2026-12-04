@@ -2,7 +2,7 @@
 
 Sea Power is a Windows game; on Linux it runs through Steam's Proton. `linux/rig.sh` adds BepInEx and Keel to it and takes them out again.
 
-To build a complete Ubuntu Desktop guest on a Windows Hyper-V host, see the [Linux VM guide](linux-vm.md).
+To build a complete Ubuntu Desktop VM guest on a Windows Hyper-V host, see the [Linux VM guide](linux-vm.md).
 
 ## Before you start
 
@@ -12,6 +12,8 @@ To build a complete Ubuntu Desktop guest on a Windows Hyper-V host, see the [Lin
 - `curl`, `sha256sum` and one of `unzip`, `bsdtar` or `python3` (most distros have them).
 
 ## Steps
+
+Run `./linux/rig.sh --help` for the command list and examples. Running it without arguments also prints the guide. Use `status` for the installation report.
 
 1. `chmod +x linux/rig.sh`
 2. `./linux/rig.sh status`: finds the game and Keel in every Steam library.

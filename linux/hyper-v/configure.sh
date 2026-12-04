@@ -11,14 +11,16 @@ apt-get -o Acquire::Retries=3 update
 apt-get -o DPkg::Lock::Timeout=300 -o Acquire::Retries=3 install -y \
     steam-installer mesa-vulkan-drivers mesa-vulkan-drivers:i386 libgl1-mesa-dri:i386 \
     dkms build-essential "linux-headers-$kernel" linux-tools-virtual \
-    curl ca-certificates git vulkan-tools mesa-utils unzip xauth
+    curl ca-certificates git vulkan-tools mesa-utils unzip xauth x11-utils vim
 
+chmod 0755 /opt/rats/start-steam.sh /opt/rats/steam-tools/zenity
 runuser -u tester -- bash /opt/rats/install-steam.sh
 usermod -aG video,render tester
 if ! grep -qx 'AutomaticLogin=tester' /etc/gdm3/custom.conf; then
     sed -i '/^\[daemon\]/a AutomaticLoginEnable=true\nAutomaticLogin=tester' /etc/gdm3/custom.conf
 fi
 ln -sfn /opt/rats/rig.sh /usr/local/bin/rats-rig
+runuser -u tester -- rats-rig --help > /dev/null
 tar --no-same-owner -xzf driver.tar.gz -C /usr/lib
 # NVIDIA loads its compiler from this absolute directory. Keep the package
 # layout too: DXCore asks for the UMD under its Windows DriverStore basename.

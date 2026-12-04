@@ -1,9 +1,11 @@
 # Run a command as tester in the installed rig, or open its interactive SSH shell.
+[CmdletBinding(DefaultParameterSetName = 'Shell')]
 param(
-    [string]$Name = 'RatsLinuxRig',
-    [string]$Root = (Join-Path $HOME 'RatsLinuxRig'),
-    [string]$Command,
-    [securestring[]]$PasswordInput
+    [Parameter(Position=0)][string]$Name = 'RatsLinuxRig',
+    [Parameter(Position=1)][string]$Root = (Join-Path $HOME 'RatsLinuxRig'),
+    [Parameter(Position=2, ParameterSetName='Shell')][string]$Command,
+    [Parameter(Position=3, ParameterSetName='Shell')][securestring[]]$PasswordInput,
+    [Parameter(Mandatory, ParameterSetName='Connection')][switch]$ConnectionInfo
 )
 $ErrorActionPreference = 'Stop'
 $nic = Get-VMNetworkAdapter -VMName $Name
@@ -19,6 +21,9 @@ $dir = (Get-Item -LiteralPath (Join-Path $Root $Name)).FullName
 $argsSsh = @('-i', './tester_key', '-o', 'IdentitiesOnly=yes', '-o', 'BatchMode=yes',
     '-o','ConnectTimeout=8','-o','StrictHostKeyChecking=accept-new','-o',"HostKeyAlias=$Name",
     '-o','UserKnownHostsFile=./known_hosts', "tester@$ip")
+if ($ConnectionInfo) {
+    return [pscustomobject]@{ Directory = $dir; SshArguments = $argsSsh }
+}
 if ($Command) { $argsSsh += $Command }
 # Relative SSH options keep a build path containing spaces intact on both
 # Windows PowerShell 5.1 and PowerShell 7.

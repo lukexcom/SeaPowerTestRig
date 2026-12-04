@@ -75,5 +75,11 @@ cat > "$HOME/.config/autostart/rats-steam.desktop" <<'EOF'
 [Desktop Entry]
 Type=Application
 Name=Steam
-Exec=/usr/games/steam
+Exec=/opt/rats/start-steam.sh
 EOF
+
+desktop=$(xdg-user-dir DESKTOP)
+mkdir -p "$desktop" "$steam/steamapps"
+if [[ ! "$desktop/SteamApps" -ef "$steam/steamapps" ]]; then
+    ln -sT -- "$steam/steamapps" "$desktop/SteamApps"
+fi

@@ -21,8 +21,10 @@ for lib in libdxcore.so libd3d12.so libd3d12core.so; do
 done
 ln -s libd3d12core.so "$stage/wsl/lib/libD3D12Core.so"
 tar -C "$stage" -czf "$rig/driver.tar.gz" wsl
-cp "$here"/{configure.sh,install-steam.sh,install-dxg.sh,install-vulkan.sh,verify.sh,run-proton.sh} "$here/../rig.sh" "$here/../launch_option.py" "$rig/"
+cp "$here"/{configure.sh,install-steam.sh,install-dxg.sh,install-vulkan.sh,verify.sh,run-proton.sh,start-steam.sh} "$here/../rig.sh" "$here/../launch_option.py" "$rig/"
 cp "$here/firstboot.service" "$rig/"
+mkdir -p "$rig/steam-tools"
+cp "$here/steam-zenity.sh" "$rig/steam-tools/zenity"
 cp "$here/user_settings.py" "$rig/"
 ssh-keygen -q -t ed25519 -N '' -C rats-linux-rig -f "$out/tester_key"
 read -r password
